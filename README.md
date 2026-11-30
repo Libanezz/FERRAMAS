@@ -1,78 +1,155 @@
-# 🧪 FERRAMAS – Guía de Calidad y Pruebas (QA)
+# FERRAMAS
 
-Este repositorio contiene la configuración, pruebas unitarias, de integración, automatización y de seguridad implementadas para el sistema eCommerce **FERREMAS** en la rama **Dev/Qa**.
-
----
-
-## 📋 Resumen de Pruebas Implementadas
-
-| Componente | Framework / Herramienta | Archivos clave | Cantidad de Casos |
-|---|---|---|---|
-| **Backend Java (`ferramas-api`)** | JUnit 5 + Mockito | `PagoServiceTest.java`, `UsuarioServiceTest.java`, `InventarioServiceTest.java`, `PedidoServiceTest.java`, `PagoControllerTest.java` | **42 casos** |
-| **Frontend/Backend (`ferremas-master`)** | Django TestCase | `web/tests.py` | **12 casos** |
-| **Automatización UI (`TestFerremas`)** | Selenium 4 + Cucumber | `EscenarioLoginAdmin.feature`, `PasosLoginAdmin.java` | **1 caso (Login flow)** |
-| **Análisis Estático** | SonarQube | `run_sonar.bat` (dentro de `ferramas-api/`) | Inspección de código |
-| **Seguridad / DAST** | OWASP-ZAP | Análisis dinámico local | Escaneo de vulnerabilidades |
-| **Rendimiento / Carga** | Apache JMeter | Simulación de 100 usuarios concurrentes | Carga y estrés de API |
+Sistema e-commerce y gestión operativa para ferretería, implementado con una arquitectura desacoplada compuesta por una **API REST en Spring Boot (Java 17)**, un **frontend web / BFF en Django (Python 3)** y persistencia en **MySQL 8** (más SQLite local en Django para sesiones y carrito temporal).
 
 ---
 
-## ⚙️ 1. Ejecución de Pruebas Unitarias y de Integración
+## Arquitectura y Estructura del Repositorio
 
-### A. Backend Java (Spring Boot)
-Para ejecutar las **42 pruebas unitarias y de integración** del backend:
-1. Abre una terminal en `ferramas-api/`.
-2. Ejecuta el wrapper de Maven:
+```text
+FERRAMAS/
+├── ferramas-api/                  # Backend REST (Java 17 + Spring Boot 3.5.3 + JPA/Hibernate)
+│   ├── src/main/java/com/ferramas/
+│   │   ├── despacho/              # Gestión de despachos y entregas
+│   │   ├── detallepedido/         # Líneas de detalle de pedidos
+│   │   ├── inventario/            # Stock por sucursal y producto
+│   │   ├── marca/                 # Catálogo de marcas
+│   │   ├── pago/                  # Registro y confirmación de pagos
+│   │   ├── pedido/                # Gestión de órdenes de compra
+│   │   ├── producto/              # Catálogo de productos
+│   │   ├── sucursal/              # Sucursales de la ferretería
+│   │   └── usuario/               # Usuarios y roles del sistema
+│   ├── src/main/resources/application.properties
+│   └── src/test/java/             # Pruebas unitarias y de controladores (JUnit 5 + Mockito)
+├── ferremas-master/               # Frontend Web / BFF (Python + Django 4.1.2)
+│   ├── Ferremas/                  # Configuración del proyecto Django (settings.py, urls.py)
+│   ├── web/                       # Vistas, modelos de carrito, migraciones, Templates y estáticos
+│   ├── manage.py
+│   └── requirements.txt
+├── documentacion/                 # Colección Postman, plan de pruebas y evidencias
+└── SQLFINAL_bd_ferramassql.sql    # Script SQL de datos semilla (sucursales, marcas, productos, usuarios, etc.)
+```
+
+---
+
+## Stack Tecnológico y Requisitos
+
+- **Backend API (`ferramas-api`):** Java 17, Maven Wrapper (`./mvnw` / `mvnw.cmd`), Spring Boot `3.5.3`, Spring Data JPA, `mysql-connector-j`, SpringDoc OpenAPI (`2.2.0`).
+- **Frontend Web (`ferremas-master`):** Python 3, Django `4.1.2`, `requests`, `bcrypt`, Bootstrap 5 y JavaScript vanilla.
+- **Base de Datos:**
+  - **MySQL 8:** base de datos principal de negocio (`ferramas_db`).
+  - **SQLite 3:** base local de Django (`db.sqlite3`) para sesiones y carrito de compras (`web.Producto`).
+
+---
+
+## Base de Datos (`ferramas_db`)
+
+La base de datos MySQL almacena 9 entidades de negocio mapeadas por JPA en `ferramas-api`:
+`sucursal`, `marca`, `producto`, `usuario`, `pedido`, `detallepedido`, `pago`, `despacho`, `inventario`.
+
+### Configuración de conexión
+Definida en `ferramas-api/src/main/resources/application.properties`:
+- **URL:** `jdbc:mysql://localhost:3307/ferramas_db?useSSL=false&serverTimezone=UTC`
+- **Usuario:** `root` (sin contraseña por defecto)
+- **DDL:** `spring.jpa.hibernate.ddl-auto=none`
+
+### Inicialización de esquema y carga de datos
+`SQLFINAL_bd_ferramassql.sql` contiene la limpieza y los `INSERT` iniciales (no incluye sentencias `CREATE TABLE`). En una base de datos vacía:
+1. Crear la base de datos `ferramas_db` en MySQL (puerto `3307`; en Linux/Docker iniciar MySQL con `--lower-case-table-names=1` para compatibilidad con el script SQL).
+2. Arrancar `ferramas-api` la primera vez con `--spring.jpa.hibernate.ddl-auto=update` para generar las tablas desde las entidades JPA.
+3. Cargar los datos iniciales:
    ```bash
-   .\mvnw.cmd test
-   ```
-*Nota: Se configuró Mockito con strictness `LENIENT` en `PagoServiceTest` para evitar caídas debido a stubs no utilizados, y se solucionó un conflicto de tipos (BigDecimal) en `InventarioServiceTest`.*
-
-### B. Frontend/Backend (Django)
-Para ejecutar las **12 pruebas de integración** de Django:
-1. Abre una terminal en `ferremas-master/`.
-2. Activa el entorno virtual:
-   ```bash
-   venv\Scripts\activate
-   ```
-3. Ejecuta los tests:
-   ```bash
-   python manage.py test web -v 2
+   mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 3307 -u root ferramas_db < SQLFINAL_bd_ferramassql.sql
    ```
 
 ---
 
-## 🚀 2. Pruebas Automatizadas de Interfaz (Selenium + Cucumber)
+## Puesta en Marcha Local
 
-El proyecto de automatización se encuentra en la carpeta del escritorio: `C:\Users\LAIIZU\Escritorio\Automatización\TestFerremas`.
+### 1. Levantar la API Backend (`ferramas-api`)
+Por defecto corre en el puerto `8090` (configurable mediante la variable de entorno `SERVER_PORT`):
 
-### Instrucciones para ejecutarlo:
-1. Asegúrate de tener el servidor local de Django encendido en `http://127.0.0.1:8000/` (`python manage.py runserver`).
-2. Abre una terminal de PowerShell en la carpeta `TestFerremas`.
-3. Ejecuta el test forzando el Runner de Cucumber:
-   ```powershell
-   .\mvnw.cmd clean test -Dtest=Runner
-   ```
-*Nota: Se actualizó el proyecto a **Selenium 4**, lo que activa **Selenium Manager** para descargar de forma automática el driver correcto de Google Chrome, eliminando fallos de versión del driver. También se corrigieron los XPaths para adecuarlos al HTML real de la página.*
+```bash
+cd ferramas-api
+./mvnw spring-boot:run
+```
+
+Si es la primera ejecución sobre una base vacía:
+```bash
+./mvnw spring-boot:run -Dspring-boot.run.arguments="--spring.jpa.hibernate.ddl-auto=update"
+```
+
+- **URL base API:** `http://localhost:8090/api`
+- **Documentación Swagger UI:** `http://localhost:8090/swagger-ui.html`
+
+### 2. Levantar el Frontend Django (`ferremas-master`)
+```bash
+cd ferremas-master
+python3 -m venv venv
+source venv/bin/activate        # En Windows: venv\Scripts\activate
+pip install -r requirements.txt
+python manage.py migrate
+
+export FERRAMAS_API_URL=http://localhost:8090/api
+python manage.py runserver 0.0.0.0:8100
+```
+
+- **URL Web:** `http://localhost:8100/`
 
 ---
 
-## 📊 3. Inspección de Código Estático (SonarQube)
+## Endpoints y Rutas Principales
 
-Para analizar la calidad de código de `ferramas-api`:
-1. Asegúrate de tener levantado el servidor de SonarQube desde el archivo bat:
-   `C:\Users\LAIIZU\Downloads\sonarqube-26.5.0.122743\sonarqube-26.5.0.122743\bin\windows-x86-64\StartSonar.bat`
-2. Ve a la carpeta `ferramas-api/` y ejecuta el script automatizado:
-   ```powershell
-   .\run_sonar.bat
-   ```
-3. Revisa y captura los resultados en tu navegador: `http://localhost:9000/dashboard?id=ferramas-api`.
+### API REST (`ferramas-api`)
+Todos los recursos exponen operaciones CRUD (`GET`, `GET /{id}`, `POST`, `PUT /{id}`, `DELETE /{id}`):
+
+| Recurso | Endpoint base |
+| :--- | :--- |
+| Productos | `/api/productos` |
+| Marcas | `/api/marcas` |
+| Sucursales | `/api/sucursales` |
+| Inventario | `/api/inventario` |
+| Usuarios | `/api/usuarios` |
+| Pedidos | `/api/pedidos` |
+| Detalle de pedidos | `/api/detalles` |
+| Pagos | `/api/pagos` |
+| Despachos | `/api/despachos` |
+
+### Vistas Web (`ferremas-master`)
+- **Públicas / Cliente:** `/`, `/catalogo/`, `/carrito/`, `/contacto/`, `/login/`, `/registro/`, `/mis-pedidos/`, `/api/sugerencias/`.
+- **Operación por rol:** `/vendedor/`, `/bodeguero/`, `/bodeguero/actualizar-stock/`, `/contador/`, `/administrador/`, `/panel/listar-usuarios/`, `/panel/crear-usuario/`.
 
 ---
 
-## 🔒 4. Credenciales de Base de Datos para Pruebas (Admin)
+## Usuarios de Prueba (`SQLFINAL_bd_ferramassql.sql`)
 
-Las pruebas automatizadas de inicio de sesión requieren una cuenta válida. La base de datos local MySQL contiene las siguientes credenciales de prueba preconfiguradas:
-* **Usuario Administrador**: `admin`
-* **Contraseña**: `admin`
-*(El hash de la contraseña en la base de datos es bcrypt y corresponde exactamente al texto plano `admin`).*
+| Rol | Usuario | Contraseña |
+| :--- | :--- | :--- |
+| Cliente | `cliente` | `cliente123` |
+| Administrador | `admin` | `22.222.222-2` |
+| Vendedor | `vendedor` | `vendedor123` |
+| Bodeguero | `bodeguero` | `bodega123` |
+| Contador | `contador` | `contador123` |
+
+*(Nota: el usuario `admin` tiene `cambio_password = TRUE` en el seed inicial, por lo que al iniciar sesión solicita actualizar su contraseña).*
+
+---
+
+## Pruebas Automatizadas
+
+### Backend (`ferramas-api`)
+Incluye pruebas unitarias y de controladores con JUnit 5 y Mockito (`PagoServiceTest`, `UsuarioServiceTest`, `InventarioServiceTest`, `PedidoServiceTest`, `PagoControllerTest`):
+```bash
+cd ferramas-api
+./mvnw test
+```
+
+### Frontend (`ferremas-master`)
+Incluye pruebas de vistas, roles y lógica de carrito en `web/tests.py`:
+```bash
+cd ferremas-master
+python manage.py test web -v 2
+```
+
+### Colección Postman
+En `documentacion/API_Ferramas_Prubas_Automatizadas.postman_collection.json` se encuentra la colección de pruebas automatizadas para los endpoints de la API.
