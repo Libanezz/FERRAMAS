@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.shortcuts import render, redirect, get_object_or_404
 from django.http import JsonResponse, HttpResponse
 from django.contrib import messages
@@ -14,7 +15,7 @@ from django.views.decorators.csrf import csrf_exempt
 def obtener_productos():
     ##url="http://127.0.0.1:8090/api/productos/"
     ##url de pruebas
-    url='http://localhost:8080/api/productos'
+    url=f"{settings.FERRAMAS_API_URL}/productos"
     try:
         response = requests.get(url)
         data = response.json()
@@ -33,7 +34,7 @@ def ver_productos(request):
 
     # === NUEVO: Consolidar stock real desde la tabla inventario (Mapeo Robusto) ===
     try:
-        inv_res = requests.get('http://localhost:8080/api/inventario')
+        inv_res = requests.get(f"{settings.FERRAMAS_API_URL}/inventario")
         if inv_res.status_code == 200:
             inventarios = inv_res.json()
             stock_map = {}
@@ -78,7 +79,7 @@ def api_sugerencias(request):
     
     # Mapeo robusto para sugerencias
     try:
-        inv_res = requests.get('http://localhost:8080/api/inventario')
+        inv_res = requests.get(f"{settings.FERRAMAS_API_URL}/inventario")
         if inv_res.status_code == 200:
             inventarios = inv_res.json()
             stock_map = {}
@@ -152,7 +153,7 @@ def crear_usuario(request):
 
     try:
         # Obtener sucursales desde la API para mostrar en el formulario
-        sucursales = requests.get('http://localhost:8080/api/sucursales').json()
+        sucursales = requests.get(f"{settings.FERRAMAS_API_URL}/sucursales").json()
     except Exception:
         sucursales = []
         messages.warning(request, "No se pudo cargar la lista de sucursales.")
@@ -165,7 +166,9 @@ def crear_usuario(request):
             "telefono": request.POST.get('telefono'),
             "nombreUsuario": request.POST.get('nombreUsuario'),
             "tipoUsuario": request.POST.get('tipoUsuario'),
-            "idSucursal": request.POST.get('idSucursal'),
+            "sucursal": {
+                "idSucursal": int(request.POST.get('idSucursal'))
+            },
             "cambioPassword": False
         }
 
@@ -173,7 +176,7 @@ def crear_usuario(request):
 
         # === NUEVA VALIDACIÓN: Verificar usuario y correo único ===
         try:
-            usuarios_res = requests.get('http://localhost:8080/api/usuarios')
+            usuarios_res = requests.get(f"{settings.FERRAMAS_API_URL}/usuarios")
             if usuarios_res.status_code == 200:
                 usuarios = usuarios_res.json()
                 nombre_usuario = datos["nombreUsuario"]
@@ -200,7 +203,7 @@ def crear_usuario(request):
 
         # Enviar al backend (ajustá la URL si cambia)
         try:
-            response = requests.post('http://localhost:8080/api/usuarios', json=datos)
+            response = requests.post(f"{settings.FERRAMAS_API_URL}/usuarios", json=datos)
             if response.status_code == 201:
                 messages.success(request, "Usuario creado correctamente.")
                 return redirect('listar_usuarios')
@@ -219,7 +222,7 @@ def listar_usuarios(request):
         return redirect('login')
 
     try:
-        response = requests.get('http://localhost:8080/api/usuarios')
+        response = requests.get(f"{settings.FERRAMAS_API_URL}/usuarios")
         if response.status_code == 200:
             todos = response.json()
             # Filtrar roles internos
@@ -244,7 +247,7 @@ def editar_usuario(request, id_usuario):
 
     # Obtener datos del usuario
     try:
-        user_response = requests.get(f'http://localhost:8080/api/usuarios/{id_usuario}')
+        user_response = requests.get(f"{settings.FERRAMAS_API_URL}/usuarios/{id_usuario}")
         usuario = user_response.json()
     except Exception:
         messages.error(request, "Error al obtener datos del usuario.")
@@ -252,7 +255,7 @@ def editar_usuario(request, id_usuario):
 
     # Obtener sucursales para el select
     try:
-        sucursales = requests.get('http://localhost:8080/api/sucursales').json()
+        sucursales = requests.get(f"{settings.FERRAMAS_API_URL}/sucursales").json()
     except Exception:
         sucursales = []
 
@@ -264,13 +267,15 @@ def editar_usuario(request, id_usuario):
             "telefono": request.POST.get("telefono"),
             "nombreUsuario": request.POST.get("nombreUsuario"),
             "tipoUsuario": request.POST.get("tipoUsuario"),
-            "idSucursal": request.POST.get("idSucursal"),
+            "sucursal": {
+                "idSucursal": int(request.POST.get("idSucursal"))
+            },
             "cambioPassword": usuario.get("cambioPassword", False),  # mantener estado
             "contrasenia": usuario["contrasenia"]  # no se modifica desde acá
         }
 
         try:
-            url = f"http://localhost:8080/api/usuarios/{id_usuario}"
+            url = f"{settings.FERRAMAS_API_URL}/usuarios/{id_usuario}"
             response = requests.put(url, json=datos_actualizados)
             if response.status_code == 200:
                 messages.success(request, "Usuario actualizado correctamente.")
@@ -292,14 +297,14 @@ def eliminar_usuario(request, id_usuario):
 
     # Obtener los datos para mostrar en la confirmación
     try:
-        usuario = requests.get(f'http://localhost:8080/api/usuarios/{id_usuario}').json()
+        usuario = requests.get(f"{settings.FERRAMAS_API_URL}/usuarios/{id_usuario}").json()
     except Exception:
         messages.error(request, "No se pudo cargar el usuario.")
         return redirect('listar_usuarios')
 
     if request.method == 'POST':
         try:
-            response = requests.delete(f'http://localhost:8080/api/usuarios/{id_usuario}')
+            response = requests.delete(f"{settings.FERRAMAS_API_URL}/usuarios/{id_usuario}")
             if response.status_code == 204:
                 messages.success(request, "Usuario eliminado correctamente.")
             else:
@@ -319,7 +324,60 @@ def bodeguero(request):
     if request.session.get("tipoUsuario") != "bodeguero":
         messages.error(request, "Acceso denegado.")
         return redirect('login')
-    return render(request, 'bodeguero.html')
+
+    pedidos_pendientes = []
+    inventario_alerta = []
+    
+    try:
+        # 1. Obtener alertas de stock (Menos de 4 unidades)
+        res_inv = requests.get('http://localhost:8080/api/inventario')
+        if res_inv.status_code == 200:
+            todo_el_inventario = res_inv.json()
+            inventario_alerta = [item for item in todo_el_inventario if item.get('stock', 0) < 4]
+            
+        # 2. Obtener pedidos pendientes para bodega (Aprobados por el vendedor)
+        res_ped = requests.get('http://localhost:8080/api/pedidos')
+        if res_ped.status_code == 200:
+            todos = res_ped.json()
+            pedidos_pendientes = [p for p in todos if p.get('estado') == 'aprobado']
+            
+    except Exception as e:
+        messages.warning(request, f"Error al cargar datos de bodega: {str(e)}")
+
+    context = {
+        'pedidos_pendientes': pedidos_pendientes,
+        'inventario_alerta': inventario_alerta
+    }
+    return render(request, 'bodeguero.html', context)
+
+def actualizar_stock(request):
+    if request.session.get("tipoUsuario") != "bodeguero":
+        messages.error(request, "Acceso denegado.")
+        return redirect('login')
+
+    if request.method == 'POST':
+        id_inventario = request.POST.get('id_inventario')
+        nuevo_stock = request.POST.get('nuevo_stock')
+        nombre_completo = request.session.get('nombreCompleto') or request.session.get('nombreUsuario')
+
+        try:
+            res_get = requests.get(f'http://localhost:8080/api/inventario/{id_inventario}')
+            if res_get.status_code == 200:
+                inv = res_get.json()
+                inv['stock'] = int(nuevo_stock)
+                inv['ultimaActualizacionPor'] = nombre_completo
+                
+                res_put = requests.put(f'http://localhost:8080/api/inventario/{id_inventario}', json=inv)
+                if res_put.status_code in [200, 201]:
+                    messages.success(request, f"Stock actualizado por {nombre_completo}.")
+                else:
+                    messages.error(request, "Error al actualizar en la API.")
+            else:
+                messages.error(request, "Registro no encontrado.")
+        except Exception as e:
+            messages.error(request, f"Error: {str(e)}")
+
+    return redirect('bodeguero')
 
 
 def home(request): 
@@ -338,51 +396,28 @@ def login(request):
         contrasena_ingresada = request.POST.get('password')
 
         try:
-            response = requests.get('http://localhost:8080/api/usuarios')
+            response = requests.get(f"{settings.FERRAMAS_API_URL}/usuarios")
             usuarios = response.json()
 
             for usuario in usuarios:
                 if usuario['nombreUsuario'] == nombre_usuario:
                     contrasena_guardada = usuario['contrasenia']
-                    tipo = usuario['tipoUsuario']
-
-                    # === Lógica diferenciada por rol ===
-                    if tipo == 'administrador':
-                        # Intentar con bcrypt, si falla o no es un hash válido, probar texto plano
-                        try:
-                            if bcrypt.checkpw(contrasena_ingresada.encode(), contrasena_guardada.encode()):
-                                return iniciar_sesion(request, usuario)
-                        except (ValueError, TypeError):
-                            pass
-                        
+                    
+                    # Intentar verificar con bcrypt
+                    autenticado = False
+                    try:
+                        if bcrypt.checkpw(contrasena_ingresada.encode(), contrasena_guardada.encode()):
+                            autenticado = True
+                    except (ValueError, TypeError):
+                        # Fallback a texto plano si no es un hash válido
                         if contrasena_ingresada == contrasena_guardada:
-                            return iniciar_sesion(request, usuario)
-                        
+                            autenticado = True
+                    
+                    if autenticado:
+                        return iniciar_sesion(request, usuario)
+                    else:
                         messages.error(request, "Contraseña incorrecta.")
                         return redirect('login')
-
-
-                    elif tipo == 'cliente':
-                        # Intentar con bcrypt, fallback a texto plano
-                        try:
-                            if bcrypt.checkpw(contrasena_ingresada.encode(), contrasena_guardada.encode()):
-                                return iniciar_sesion(request, usuario)
-                        except (ValueError, TypeError):
-                            pass
-
-                        if contrasena_ingresada == contrasena_guardada:
-                            return iniciar_sesion(request, usuario)
-
-                        messages.error(request, "Contraseña incorrecta.")
-                        return redirect('login')
-
-                    elif tipo in ['vendedor', 'bodeguero', 'contador']:
-                        # Contraseña en texto plano (por ahora)
-                        if contrasena_ingresada == contrasena_guardada:
-                            return iniciar_sesion(request, usuario)
-                        else:
-                            messages.error(request, "Contraseña incorrecta.")
-                            return redirect('login')
 
             messages.error(request, "Usuario no encontrado.")
             return redirect('login')
@@ -398,6 +433,7 @@ def login(request):
 def iniciar_sesion(request, usuario):
     request.session['idUsuario'] = usuario['idUsuario']
     request.session['nombreUsuario'] = usuario['nombreUsuario']
+    request.session['nombreCompleto'] = usuario.get('nombre') or usuario.get('nombreUsuario')
     request.session['tipoUsuario'] = usuario['tipoUsuario']
 
     # Forzamos cambio de contraseña si es admin y no la ha cambiado
@@ -448,7 +484,7 @@ def cambiar_password(request):
             id_usuario = request.session.get("idUsuario")
 
             # 1. Obtener los datos actuales del usuario
-            response_get = requests.get(f"http://localhost:8080/api/usuarios/{id_usuario}")
+            response_get = requests.get(f"{settings.FERRAMAS_API_URL}/usuarios/{id_usuario}")
             if response_get.status_code != 200:
                 messages.error(request, "No se pudo obtener información del usuario.")
                 return redirect('cambiar_password')
@@ -477,7 +513,7 @@ def cambiar_password(request):
             usuario_actual["cambioPassword"] = False
 
             # 3. Enviar PUT con objeto completo
-            response_put = requests.put(f"http://localhost:8080/api/usuarios/{id_usuario}", json=usuario_actual)
+            response_put = requests.put(f"{settings.FERRAMAS_API_URL}/usuarios/{id_usuario}", json=usuario_actual)
             if response_put.status_code == 200:
                 messages.success(request, "Contraseña actualizada correctamente.")
                 
@@ -524,7 +560,7 @@ def mis_pedidos(request):
     
     try:
         # Obtener todos los pedidos desde la API
-        response = requests.get('http://localhost:8080/api/pedidos')
+        response = requests.get(f"{settings.FERRAMAS_API_URL}/pedidos")
         if response.status_code == 200:
             todos_los_pedidos = response.json()
             # Filtrar solo los pedidos del usuario actual
@@ -543,7 +579,7 @@ def contacto(request):
 def registrar_cliente(request):
     # 1. Traer las sucursales desde la API para el dropdown
     try:
-        suc_res = requests.get("http://localhost:8080/api/sucursales")
+        suc_res = requests.get(f"{settings.FERRAMAS_API_URL}/sucursales")
         sucursales = suc_res.json()
     except:
         sucursales = []
@@ -556,7 +592,7 @@ def registrar_cliente(request):
             return render(request, 'registro.html', {'sucursales': sucursales})
 
         # Verificar si usuario o correo ya existen
-        usuarios = requests.get("http://localhost:8080/api/usuarios").json()
+        usuarios = requests.get(f"{settings.FERRAMAS_API_URL}/usuarios").json()
         nombre_usuario = request.POST.get('nombre_usuario') or request.POST.get('nombreUsuario')
         correo = request.POST.get('correo')
 
@@ -589,7 +625,7 @@ def registrar_cliente(request):
             }
         }
 
-        res = requests.post("http://localhost:8080/api/usuarios", json=nuevo_cliente)
+        res = requests.post(f"{settings.FERRAMAS_API_URL}/usuarios", json=nuevo_cliente)
 
         if res.status_code in [200, 201]:
             messages.success(request, "¡Registro exitoso! Ahora puedes iniciar sesión.")
@@ -620,7 +656,7 @@ def agregar_producto(request):
             if prod_api:
                 pid = prod_api.get('idProducto') or prod_api.get('id_producto') or prod_api.get('id')
                 
-                inv_res = requests.get('http://localhost:8080/api/inventario')
+                inv_res = requests.get(f"{settings.FERRAMAS_API_URL}/inventario")
                 if inv_res.status_code == 200:
                     inventarios = inv_res.json()
                     stock_real = 0

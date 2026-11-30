@@ -8,6 +8,14 @@ __pycache__/
 *.pyo
 *.pyd
 venv/
+.venv/
+
+# ==== Entorno y Node / Builds ====
+.env
+.env.*
+node_modules/
+dist/
+build/
 
 
 # ==== Java/Spring Boot ====
