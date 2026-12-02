@@ -649,36 +649,47 @@ def agregar_producto(request):
         imagen_url = request.POST.get('imagen_url')
 
         # === NUEVA VALIDACIÓN: Verificar stock real (Mapeo Robusto) ===
+        stock_real = None
         try:
             prods_api = obtener_productos()
             prod_api = next((p for p in prods_api if p['nombre'] == nombre), None)
-            
-            if prod_api:
-                pid = prod_api.get('idProducto') or prod_api.get('id_producto') or prod_api.get('id')
-                
-                inv_res = requests.get(f"{settings.FERRAMAS_API_URL}/inventario")
-                if inv_res.status_code == 200:
-                    inventarios = inv_res.json()
-                    stock_real = 0
-                    for item in inventarios:
-                        p_obj = item.get('producto', {})
-                        p_id = p_obj.get('idProducto') or p_obj.get('id_producto') or p_obj.get('id')
-                        
-                        if str(p_id) == str(pid):
-                            qty = item.get('stock') if item.get('stock') is not None else item.get('cantidad', 0)
-                            stock_real += qty
-                    
-                    if stock_real <= 0:
-                        messages.error(request, f"Lo sentimos, el producto {nombre} se ha quedado sin stock.")
-                        return redirect('catalogo')
+            if not prod_api:
+                messages.error(request, f"No se pudo verificar el catálogo para {nombre}.")
+                return redirect('catalogo')
+
+            pid = prod_api.get('idProducto') or prod_api.get('id_producto') or prod_api.get('id')
+            inv_res = requests.get(f"{settings.FERRAMAS_API_URL}/inventario", timeout=5)
+            inv_res.raise_for_status()
+            inventarios = inv_res.json()
+            stock_real = 0
+            for item in inventarios:
+                p_obj = item.get('producto', {})
+                p_id = p_obj.get('idProducto') or p_obj.get('id_producto') or p_obj.get('id')
+                if str(p_id) == str(pid):
+                    qty = item.get('stock') if item.get('stock') is not None else item.get('cantidad', 0)
+                    stock_real += qty
+
+            if stock_real <= 0:
+                messages.error(request, f"Lo sentimos, el producto {nombre} se ha quedado sin stock.")
+                return redirect('catalogo')
         except Exception:
-            pass 
+            messages.error(
+                request,
+                "No se pudo validar el stock disponible en inventario. Intenta nuevamente.",
+            )
+            return redirect('catalogo')
         # =============================================================
 
         # Buscar si el producto ya existe en el carrito
         producto_existente = Producto.objects.filter(nombre=nombre).first()
 
         if producto_existente:
+            if stock_real is not None and producto_existente.cantidad >= stock_real:
+                messages.warning(
+                    request,
+                    f"Se alcanzó el stock máximo disponible ({stock_real}) para {nombre}.",
+                )
+                return redirect('catalogo')
             producto_existente.cantidad += 1
             producto_existente.save()
             messages.success(request, f"¡{nombre} (x{producto_existente.cantidad}) actualizado en el carrito!")
