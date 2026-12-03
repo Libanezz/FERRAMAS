@@ -330,13 +330,13 @@ def bodeguero(request):
     
     try:
         # 1. Obtener alertas de stock (Menos de 4 unidades)
-        res_inv = requests.get('http://localhost:8080/api/inventario')
+        res_inv = requests.get(f"{settings.FERRAMAS_API_URL}/inventario")
         if res_inv.status_code == 200:
             todo_el_inventario = res_inv.json()
             inventario_alerta = [item for item in todo_el_inventario if item.get('stock', 0) < 4]
             
         # 2. Obtener pedidos pendientes para bodega (Aprobados por el vendedor)
-        res_ped = requests.get('http://localhost:8080/api/pedidos')
+        res_ped = requests.get(f"{settings.FERRAMAS_API_URL}/pedidos")
         if res_ped.status_code == 200:
             todos = res_ped.json()
             pedidos_pendientes = [p for p in todos if p.get('estado') == 'aprobado']
@@ -361,13 +361,13 @@ def actualizar_stock(request):
         nombre_completo = request.session.get('nombreCompleto') or request.session.get('nombreUsuario')
 
         try:
-            res_get = requests.get(f'http://localhost:8080/api/inventario/{id_inventario}')
+            res_get = requests.get(f"{settings.FERRAMAS_API_URL}/inventario/{id_inventario}")
             if res_get.status_code == 200:
                 inv = res_get.json()
                 inv['stock'] = int(nuevo_stock)
                 inv['ultimaActualizacionPor'] = nombre_completo
                 
-                res_put = requests.put(f'http://localhost:8080/api/inventario/{id_inventario}', json=inv)
+                res_put = requests.put(f"{settings.FERRAMAS_API_URL}/inventario/{id_inventario}", json=inv)
                 if res_put.status_code in [200, 201]:
                     messages.success(request, f"Stock actualizado por {nombre_completo}.")
                 else:
@@ -658,7 +658,10 @@ def agregar_producto(request):
                 return redirect('catalogo')
 
             pid = prod_api.get('idProducto') or prod_api.get('id_producto') or prod_api.get('id')
-            inv_res = requests.get(f"{settings.FERRAMAS_API_URL}/inventario", timeout=5)
+            inv_res = requests.get(
+                f"{settings.FERRAMAS_API_URL}/inventario",
+                timeout=settings.FERRAMAS_API_TIMEOUT,
+            )
             inv_res.raise_for_status()
             inventarios = inv_res.json()
             stock_real = 0
