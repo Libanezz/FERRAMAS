@@ -153,3 +153,35 @@ python manage.py test web -v 2
 
 ### Colección Postman
 En `documentacion/API_Ferramas_Prubas_Automatizadas.postman_collection.json` se encuentra la colección de pruebas automatizadas para los endpoints de la API.
+
+---
+
+## Despliegue en la Nube (Supabase + Render + Vercel - Plan Free)
+
+1. **Supabase (Base de datos PostgreSQL):**
+   - Crea un proyecto en Supabase y ejecuta [SQLFINAL_bd_ferramassql_postgres.sql](SQLFINAL_bd_ferramassql_postgres.sql) en el **SQL Editor** para crear las tablas de negocio y cargar los datos iniciales.
+   - Copia la cadena de conexión del **Session Pooler (IPv4)** de Supabase (puerto `5432`, usuario `postgres.<project-ref>`).
+
+2. **Render (Backend `ferramas-api` con Docker):**
+   - Crea un Web Service apuntando a este repositorio (o usa el Blueprint `render.yaml`, `rootDir: ferramas-api`, `runtime: docker`).
+   - Variables de entorno en Render:
+     - `SPRING_DATASOURCE_URL=jdbc:postgresql://<host-pooler>.pooler.supabase.com:5432/postgres?sslmode=require`
+     - `SPRING_DATASOURCE_USERNAME=postgres.<project-ref>`
+     - `SPRING_DATASOURCE_PASSWORD=<tu-password-supabase>`
+     - `JPA_DDL_AUTO=update`
+     - `DB_MAX_POOL_SIZE=5`
+
+3. **Vercel (Frontend `ferremas-master`):**
+   - Importa el repositorio en Vercel estableciendo **Root Directory** en `ferremas-master`.
+   - Variables de entorno en Vercel:
+     - `DJANGO_SECRET_KEY=<clave-segura>`
+     - `DJANGO_DEBUG=False`
+     - `DJANGO_ALLOWED_HOSTS=.vercel.app`
+     - `DJANGO_CSRF_TRUSTED_ORIGINS=https://*.vercel.app`
+     - `FERRAMAS_API_URL=https://<tu-servicio>.onrender.com/api`
+     - `FERRAMAS_API_TIMEOUT=30`
+     - `DATABASE_URL=postgresql://postgres.<project-ref>:<password>@<host-pooler>.pooler.supabase.com:5432/postgres?sslmode=require`
+   - Antes o después del primer deploy, ejecuta las migraciones de Django (`django_session` y `web_producto`) apuntando a `DATABASE_URL`:
+     ```bash
+     DATABASE_URL="postgresql://..." python manage.py migrate
+     ```
