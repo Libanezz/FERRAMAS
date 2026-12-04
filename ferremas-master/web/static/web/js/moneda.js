@@ -34,3 +34,5 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 });
+
+# Implement approved specification changes in ferremas-master/web/static/web/js/moneda.js
