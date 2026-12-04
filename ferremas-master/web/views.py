@@ -760,3 +760,8 @@ def producto_del(request, pk):
     data = [{'id': u.id, 'nombre': u.nombre, 'correo': u.correo} for u in usuarios]
     return JsonResponse(data, safe=False)
 '''
+
+def validar_incremento_stock(cantidad_actual: int, stock_real: int) -> int:
+    if cantidad_actual >= stock_real:
+        raise ValueError('Stock máximo disponible alcanzado')
+    return cantidad_actual + 1
