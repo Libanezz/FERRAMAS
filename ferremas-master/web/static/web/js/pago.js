@@ -12,8 +12,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function obtenerTotal() {
     if (totalMontoElement) {
-        // Limpiamos puntos y comas para obtener el número puro
-        return totalMontoElement.textContent.replace(/\./g, '').replace(/,/g, '');
+        const valor = totalMontoElement.dataset.base || totalMontoElement.dataset.amount || totalMontoElement.textContent;
+        const numero = parseFloat(valor.replace(/[^0-9.,-]/g, '').replace(/\./g, '').replace(/,/g, '.'));
+        return isNaN(numero) ? '0' : numero.toString();
     }
     return '0';
   }

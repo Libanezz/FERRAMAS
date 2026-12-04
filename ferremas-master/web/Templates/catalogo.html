@@ -49,7 +49,7 @@
           <h5 class="card-title">{{ producto.nombre }}</h5>
           <p class="card-text text-muted mb-1">{{ producto.marca.nombre }}</p>
           <p class="card-text mb-2">{{ producto.descripcion }}</p>
-          <p class="price fw-bold">${{ producto.precio|intcomma }}</p>
+          <p class="price fw-bold" data-base="{{ producto.precio }}" data-amount="{{ producto.precio }}" data-original="${{ producto.precio|intcomma }}">${{ producto.precio|intcomma }}</p>
           
           <div class="mt-auto">
             {% if producto.stock <= 0 %}
@@ -91,6 +91,11 @@
 
   
   {% include 'partials/footer.html' %}
+  <div class="cart-summary mt-4 p-3 border rounded bg-light d-none" id="cart-summary">
+    <p class="mb-1"><span>Subtotal:</span> <span class="price fw-bold" data-base="0" data-amount="0" data-original="$0">$0</span></p>
+    <p class="mb-1"><span>Envío:</span> <span class="price fw-bold" data-base="0" data-amount="0" data-original="$0">$0</span></p>
+    <p class="mb-0"><strong>Total:</strong> <span class="price fw-bold" data-base="0" data-amount="0" data-original="$0">$0</span></p>
+  </div>
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
   <script src="{% static 'web/js/moneda.js' %}"></script>
 </body>
