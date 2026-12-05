@@ -12,8 +12,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function obtenerTotal() {
     if (totalMontoElement) {
-        // Limpiamos puntos y comas para obtener el número puro
-        return totalMontoElement.textContent.replace(/\./g, '').replace(/,/g, '');
+        const texto = totalMontoElement.dataset.base || totalMontoElement.dataset.amount || totalMontoElement.textContent;
+        const limpio = texto.replace(/[^0-9.,-]/g, '');
+        const partes = limpio.split(',');
+        let valor;
+        if (partes.length > 1) {
+          const entero = partes[0].replace(/\./g, '');
+          const decimal = partes[1];
+          valor = parseFloat(`${entero}.${decimal}`);
+        } else {
+          valor = parseFloat(limpio.replace(/\./g, ''));
+        }
+        return isNaN(valor) ? 0 : valor;
     }
     return '0';
   }

@@ -49,7 +49,7 @@
           <h5 class="card-title">{{ producto.nombre }}</h5>
           <p class="card-text text-muted mb-1">{{ producto.marca.nombre }}</p>
           <p class="card-text mb-2">{{ producto.descripcion }}</p>
-          <p class="price fw-bold">${{ producto.precio|intcomma }}</p>
+          <p class="price fw-bold" data-base="{{ producto.precio }}">${{ producto.precio|intcomma }}</p>
           
           <div class="mt-auto">
             {% if producto.stock <= 0 %}
