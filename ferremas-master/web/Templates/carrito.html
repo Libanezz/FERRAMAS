@@ -55,7 +55,7 @@
                 <div class="row">
                   <div class="col-md-8">
                     <strong>Nombre:</strong> {{ producto.nombre }} <span class="badge bg-secondary">x{{ producto.cantidad }}</span><br>
-                    <strong>Precio unitario:</strong> <span class="price" data-base="{{ producto.precio }}">{{ producto.precio|floatformat:0|intcomma }}</span><br>
+                    <strong>Precio unitario:</strong> <span class="price" data-base="{{ producto.precio }}" data-amount="{{ producto.precio }}">{{ producto.precio|floatformat:0|intcomma }}</span><br>
                     <strong>Descripción:</strong> {{ producto.descripcion }}<br>
                   </div>
                   <div class="col-md-4 text-end">
@@ -149,7 +149,6 @@
 {% include 'partials/footer.html' %}
 <script src="https://www.paypal.com/sdk/js?client-id=sb"></script>
 <script src="{% static 'web/js/pago.js' %}"></script>
-
    <script src="{% static 'web/js/moneda.js' %}"></script>
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
   
